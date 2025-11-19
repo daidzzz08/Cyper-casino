@@ -1,1 +1,618 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Cyber Casino - GitHub Games</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Font hỗ trợ Tiếng Việt -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&family=Chakra+Petch:wght@400;700&display=swap" rel="stylesheet">
 
+    <style>
+        /* --- CORE THEME --- */
+        :root {
+            --neon-green: #00ff9d;
+            --neon-blue: #00d2ff;
+            --neon-pink: #ff0055;
+            --bg-dark: #050b14;
+            --bg-card: #131b24;
+        }
+        body {
+            font-family: 'Be Vietnam Pro', sans-serif;
+            background-color: var(--bg-dark);
+            color: #e2e8f0;
+            overflow: hidden; /* Ngăn cuộn trang chính */
+            touch-action: manipulation;
+        }
+        
+        /* Font Cyberpunk cho số và tiêu đề */
+        .font-cyber, h1, h2, h3, .btn-text, input, .money-text {
+            font-family: 'Chakra Petch', sans-serif;
+        }
+
+        /* --- CUSTOM SCROLLBAR --- */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #000; }
+        ::-webkit-scrollbar-thumb { background: #333; border-radius: 3px; }
+
+        /* --- GAME ELEMENTS --- */
+        .neon-shadow { box-shadow: 0 0 15px rgba(0, 255, 157, 0.2); }
+        
+        /* Mines Tile */
+        .mine-tile {
+            background: #1e293b; border-radius: 8px; cursor: pointer; 
+            position: relative; transition: all 0.1s;
+            box-shadow: 0 4px 0 #0f172a;
+        }
+        .mine-tile:active { transform: translateY(4px); box-shadow: none; }
+        .mine-tile.revealed { background: #334155; transform: translateY(4px); box-shadow: none; cursor: default; }
+        .mine-tile.gem { background: #064e3b; border: 2px solid var(--neon-green); }
+        .mine-tile.boom { background: #7f1d1d; border: 2px solid var(--neon-pink); }
+
+        /* Cards */
+        .card {
+            width: 65px; height: 96px; background: white; border-radius: 6px;
+            color: #1e293b; font-weight: bold; display: flex; flex-direction: column;
+            justify-content: space-between; padding: 4px; position: relative;
+            box-shadow: -2px 2px 10px rgba(0,0,0,0.5); margin-left: -25px;
+            transition: transform 0.3s; font-family: 'Chakra Petch', sans-serif;
+        }
+        @media (min-width: 768px) { .card { width: 90px; height: 130px; margin-left: -40px; padding: 8px; } }
+        .card:first-child { margin-left: 0; }
+        .card.red { color: #ef4444; }
+        .card.hidden-card {
+            background: repeating-linear-gradient(45deg, #1e293b, #1e293b 10px, #334155 10px, #334155 20px);
+            color: transparent; border: 2px solid #475569;
+        }
+
+        /* Slots */
+        .slot-reel {
+            background: #1e293b; height: 70px; border-radius: 8px; display: flex;
+            align-items: center; justify-content: center; font-size: 2rem;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.5); overflow: hidden;
+        }
+        @media (min-width: 768px) { .slot-reel { height: 90px; font-size: 3rem; } }
+        .slot-reel.spinning span { filter: blur(3px); animation: spin 0.1s infinite linear; opacity: 0.7; }
+        @keyframes spin { 0% { transform: translateY(-100%); } 100% { transform: translateY(100%); } }
+        .payline { border: 2px solid #fbbf24; background: rgba(251, 191, 36, 0.1); box-shadow: 0 0 15px #fbbf24; }
+
+        /* Anim */
+        .pop-in { animation: pop 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        @keyframes pop { 0% { transform: scale(0.5); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+
+        /* Mobile Control Panel Fix */
+        .mobile-panel {
+            padding-bottom: env(safe-area-inset-bottom); /* Cho iPhone đời mới */
+        }
+    </style>
+</head>
+<body class="flex flex-col h-screen bg-[url('https://www.transparenttextures.com/patterns/dark-matter.png')]">
+
+    <!-- HEADER -->
+    <header class="h-14 sm:h-16 bg-black/80 backdrop-blur-md border-b border-white/10 flex items-center justify-between px-4 shrink-0 z-30">
+        <div class="flex items-center gap-2 text-[var(--neon-green)]">
+            <i class="fa-solid fa-dice-d6 text-2xl"></i>
+            <span class="font-cyber font-bold text-lg tracking-wider text-white">CYBER<span class="text-[var(--neon-green)]">BET</span></span>
+        </div>
+        <div class="flex items-center gap-2 bg-white/5 px-3 py-1 rounded-full border border-white/10">
+            <span class="text-xs text-gray-400 hidden sm:inline">VÍ:</span>
+            <span id="balance-display" class="font-cyber font-bold text-[var(--neon-blue)] tracking-wide">$1,000.00</span>
+            <button onclick="addFunds()" class="w-5 h-5 bg-gray-700 hover:bg-green-600 rounded-full flex items-center justify-center text-[10px] transition"><i class="fa-solid fa-plus"></i></button>
+        </div>
+    </header>
+
+    <!-- GAME TABS -->
+    <nav class="shrink-0 bg-[#0f172a] border-b border-white/5 p-2 overflow-x-auto flex gap-2 no-scrollbar z-20">
+        <button onclick="setGame('mines')" id="tab-mines" class="flex-1 min-w-[100px] py-2 rounded font-cyber font-bold text-sm bg-[var(--neon-blue)] text-black shadow transition">MINES</button>
+        <button onclick="setGame('blackjack')" id="tab-blackjack" class="flex-1 min-w-[100px] py-2 rounded font-cyber font-bold text-sm bg-white/5 text-gray-400 hover:bg-white/10 transition">BLACKJACK</button>
+        <button onclick="setGame('slots')" id="tab-slots" class="flex-1 min-w-[100px] py-2 rounded font-cyber font-bold text-sm bg-white/5 text-gray-400 hover:bg-white/10 transition">SLOTS</button>
+    </nav>
+
+    <!-- MAIN CONTAINER -->
+    <div class="flex flex-col lg:flex-row flex-grow overflow-hidden relative">
+        
+        <!-- CONTROL PANEL (Bottom on Mobile, Left on Desktop) -->
+        <aside class="mobile-panel w-full lg:w-80 bg-[var(--bg-card)] border-t lg:border-t-0 lg:border-r border-white/10 flex flex-col order-2 lg:order-1 shadow-2xl z-20">
+            <div class="p-4 space-y-4 overflow-y-auto max-h-[40vh] lg:max-h-full">
+                
+                <!-- Bet Input Global -->
+                <div class="bg-black/30 p-3 rounded-lg border border-white/5">
+                    <div class="flex justify-between text-xs text-gray-400 mb-1">
+                        <span>SỐ TIỀN CƯỢC</span>
+                        <span id="bet-display" class="text-white font-cyber font-bold">$10.00</span>
+                    </div>
+                    <div class="flex gap-2">
+                        <input type="number" id="bet-input" value="10" class="w-full bg-black border border-gray-600 rounded px-3 py-2 text-white font-cyber font-bold focus:border-[var(--neon-green)] outline-none" oninput="updateBet(this.value)">
+                        <button onclick="mulBet(0.5)" class="bg-gray-700 px-3 rounded font-bold text-xs hover:bg-gray-600">1/2</button>
+                        <button onclick="mulBet(2)" class="bg-gray-700 px-3 rounded font-bold text-xs hover:bg-gray-600">x2</button>
+                    </div>
+                </div>
+
+                <!-- CONTROLS: MINES -->
+                <div id="ctrl-mines" class="game-ctrl space-y-3">
+                    <div class="flex justify-between text-xs text-gray-400">
+                        <span>SỐ MÌN: <span id="mines-val" class="text-[var(--neon-pink)] font-bold text-sm">3</span></span>
+                    </div>
+                    <input type="range" min="1" max="24" value="3" class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-[var(--neon-pink)]" oninput="updateMinesCount(this.value)">
+                    <button id="btn-mines-start" onclick="startMines()" class="w-full py-3 bg-[var(--neon-green)] text-black font-cyber font-bold text-xl rounded shadow-lg hover:brightness-110 transition uppercase">BẮT ĐẦU</button>
+                </div>
+
+                <!-- CONTROLS: BLACKJACK -->
+                <div id="ctrl-blackjack" class="game-ctrl space-y-3 hidden">
+                    <!-- Nút chia bài -->
+                    <button id="btn-bj-deal" onclick="dealBJ()" class="w-full py-3 bg-[var(--neon-blue)] text-black font-cyber font-bold text-xl rounded shadow-lg hover:brightness-110 transition uppercase">CHIA BÀI</button>
+                    
+                    <!-- Cụm nút hành động (Ẩn lúc đầu) -->
+                    <div id="bj-actions" class="grid grid-cols-2 gap-3 hidden">
+                        <button onclick="hitBJ()" class="py-3 bg-[#0f172a] border-2 border-green-500 text-green-500 font-bold rounded hover:bg-green-900 transition">RÚT (+)</button>
+                        <button onclick="standBJ()" class="py-3 bg-[#0f172a] border-2 border-red-500 text-red-500 font-bold rounded hover:bg-red-900 transition">DỪNG (✋)</button>
+                    </div>
+                </div>
+
+                <!-- CONTROLS: SLOTS -->
+                <div id="ctrl-slots" class="game-ctrl space-y-3 hidden">
+                    <div class="grid grid-cols-3 gap-2 text-[10px] text-center text-gray-500 mb-2">
+                        <div class="bg-black/20 rounded p-1">💎 x100</div>
+                        <div class="bg-black/20 rounded p-1">7️⃣ x50</div>
+                        <div class="bg-black/20 rounded p-1">🔔 x20</div>
+                    </div>
+                    <button id="btn-slots-spin" onclick="spinSlots()" class="w-full py-3 bg-purple-500 text-white font-cyber font-bold text-xl rounded shadow-lg hover:bg-purple-600 transition uppercase">QUAY NGAY</button>
+                </div>
+
+                <!-- Profit Stat -->
+                <div class="pt-2 border-t border-white/10 text-center">
+                    <span class="text-xs text-gray-500">Lợi nhuận phiên: </span>
+                    <span id="profit-display" class="font-cyber font-bold text-gray-400">$0.00</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- GAME DISPLAY AREA -->
+        <main class="flex-grow order-1 lg:order-2 relative flex items-center justify-center p-4 bg-black/20">
+            
+            <!-- VIEW: MINES -->
+            <div id="view-mines" class="w-full max-w-[400px] aspect-square grid grid-cols-5 gap-2">
+                <!-- Tiles generated by JS -->
+            </div>
+
+            <!-- VIEW: BLACKJACK -->
+            <div id="view-blackjack" class="hidden w-full max-w-2xl flex flex-col justify-center h-full gap-6">
+                <!-- Dealer Zone -->
+                <div class="flex flex-col items-center">
+                    <div class="mb-2 text-xs font-bold text-gray-500 tracking-[0.2em]">NHÀ CÁI <span id="bj-score-d" class="ml-2 text-white font-cyber hidden">0</span></div>
+                    <div id="bj-hand-d" class="flex h-[110px] sm:h-[140px] items-center pl-8"></div>
+                </div>
+                
+                <!-- Center Message -->
+                <div class="h-8 flex items-center justify-center">
+                    <div id="bj-msg" class="text-2xl font-cyber font-bold drop-shadow-lg"></div>
+                </div>
+
+                <!-- Player Zone -->
+                <div class="flex flex-col items-center">
+                    <div id="bj-hand-p" class="flex h-[110px] sm:h-[140px] items-center pl-8 mb-2"></div>
+                    <div class="text-xs font-bold text-gray-500 tracking-[0.2em]">BẠN <span id="bj-score-p" class="ml-2 text-[var(--neon-blue)] font-cyber hidden">0</span></div>
+                </div>
+            </div>
+
+            <!-- VIEW: SLOTS -->
+            <div id="view-slots" class="hidden w-full max-w-[400px]">
+                <div class="bg-gradient-to-b from-gray-800 to-black p-1 rounded-xl border-4 border-gray-700 shadow-2xl relative">
+                    <div class="absolute top-0 left-1/2 -translate-x-1/2 w-20 h-1 bg-red-500 shadow-[0_0_10px_red]"></div>
+                    
+                    <!-- Grid 3x3 -->
+                    <div id="slots-grid" class="grid grid-cols-3 gap-1 bg-black p-2 rounded-lg mb-3 border border-white/10">
+                        <!-- Generated by JS -->
+                    </div>
+
+                    <div class="bg-[#0f172a] p-2 rounded flex justify-between items-center border border-white/5">
+                        <span class="text-xs text-gray-400 font-bold">THẮNG:</span>
+                        <span id="slot-win-val" class="font-cyber text-xl text-yellow-400 font-bold">$0.00</span>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+
+        <!-- OVERLAY POPUP -->
+        <div id="overlay" class="absolute inset-0 z-50 bg-black/90 backdrop-blur-sm hidden flex-col items-center justify-center p-6 text-center">
+            <div id="overlay-icon" class="text-6xl mb-4 pop-in"></div>
+            <h2 id="overlay-title" class="text-3xl font-cyber font-bold mb-2"></h2>
+            <p id="overlay-msg" class="text-gray-300 mb-8 font-medium"></p>
+            <button onclick="closeOverlay()" class="px-8 py-3 bg-white text-black font-cyber font-bold rounded hover:scale-105 transition">TIẾP TỤC</button>
+        </div>
+
+    </div>
+
+    <script>
+        // --- AUDIO SYSTEM ---
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playSfx(type) {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            const now = audioCtx.currentTime;
+
+            if(type === 'click') {
+                osc.frequency.setValueAtTime(600, now); osc.frequency.exponentialRampToValueAtTime(100, now + 0.1);
+                gain.gain.setValueAtTime(0.1, now); gain.gain.linearRampToValueAtTime(0, now + 0.1);
+            } else if(type === 'win') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(300, now); osc.frequency.linearRampToValueAtTime(600, now + 0.2);
+                gain.gain.setValueAtTime(0.1, now); gain.gain.linearRampToValueAtTime(0, now + 0.4);
+            } else if(type === 'lose') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(100, now); osc.frequency.linearRampToValueAtTime(20, now + 0.3);
+                gain.gain.setValueAtTime(0.1, now); gain.gain.linearRampToValueAtTime(0, now + 0.3);
+            }
+            osc.start(); osc.stop(now + 0.5);
+        }
+
+        // --- GLOBAL STATE ---
+        let balance = 1000;
+        let bet = 10;
+        let profit = 0;
+        let currentGame = 'mines';
+
+        function updateUI() {
+            document.getElementById('balance-display').innerText = `$${balance.toFixed(2)}`;
+            document.getElementById('bet-display').innerText = `$${bet.toFixed(2)}`;
+            document.getElementById('profit-display').innerText = (profit>=0?'+':'') + `$${profit.toFixed(2)}`;
+            document.getElementById('profit-display').className = `font-cyber font-bold ${profit>=0?'text-green-400':'text-red-400'}`;
+        }
+
+        function updateBet(val) {
+            bet = parseFloat(val);
+            if(isNaN(bet) || bet < 1) bet = 1;
+            updateUI();
+        }
+        function mulBet(x) {
+            let newBet = bet * x;
+            if(newBet > balance) newBet = balance;
+            if(newBet < 1) newBet = 1;
+            document.getElementById('bet-input').value = newBet;
+            updateBet(newBet);
+        }
+        function addFunds() {
+            if(balance < 100) { balance+=1000; profit+=1000; updateUI(); alert("Đã cộng $1000!"); }
+        }
+
+        function setGame(game) {
+            if(MINES.active || BJ.active || SLOTS.active) return alert("Hãy hoàn thành ván chơi!");
+            currentGame = game;
+            
+            // Update Tabs
+            document.querySelectorAll('nav button').forEach(b => {
+                b.className = 'flex-1 min-w-[100px] py-2 rounded font-cyber font-bold text-sm bg-white/5 text-gray-400 hover:bg-white/10 transition';
+            });
+            document.getElementById(`tab-${game}`).className = 'flex-1 min-w-[100px] py-2 rounded font-cyber font-bold text-sm bg-[var(--neon-blue)] text-black shadow transition';
+
+            // Show Views
+            ['mines','blackjack','slots'].forEach(g => {
+                document.getElementById(`view-${g}`).classList.add('hidden');
+                document.getElementById(`ctrl-${g}`).classList.add('hidden');
+            });
+            document.getElementById(`view-${game}`).classList.remove('hidden');
+            document.getElementById(`ctrl-${game}`).classList.remove('hidden');
+
+            if(game === 'mines') initMines();
+            if(game === 'slots') initSlots();
+        }
+
+        // --- GAME 1: MINES ---
+        const MINES = { active: false, mines: 3, grid: [], revealed: 0 };
+        
+        function initMines() {
+            const div = document.getElementById('view-mines'); div.innerHTML = '';
+            for(let i=0; i<25; i++) {
+                div.innerHTML += `<div id="mine-${i}" onclick="hitMine(${i})" class="mine-tile w-full h-full"></div>`;
+            }
+        }
+        initMines();
+
+        function updateMinesCount(v) { 
+            if(!MINES.active) { MINES.mines = parseInt(v); document.getElementById('mines-val').innerText = v; } 
+        }
+
+        function startMines() {
+            if(MINES.active) {
+                // Cashout
+                const win = bet * getMinesMult();
+                balance += win; profit += (win - bet); // bet was deducted
+                endMines(true, win);
+            } else {
+                // Start
+                if(bet > balance) return alert("Không đủ tiền!");
+                balance -= bet; profit -= bet; updateUI();
+                
+                MINES.active = true; MINES.revealed = 0; MINES.grid = Array(25).fill(0);
+                let count = 0;
+                while(count < MINES.mines) {
+                    let r = Math.floor(Math.random()*25);
+                    if(MINES.grid[r]===0) { MINES.grid[r]=1; count++; }
+                }
+                
+                // Reset Grid UI
+                for(let i=0; i<25; i++) {
+                    const t = document.getElementById(`mine-${i}`);
+                    t.className = 'mine-tile w-full h-full'; t.innerHTML = '';
+                }
+                
+                const btn = document.getElementById('btn-mines-start');
+                btn.innerText = "RÚT TIỀN $0.00";
+                btn.className = "w-full py-3 bg-white text-black font-cyber font-bold text-xl rounded border-4 border-[var(--neon-green)] uppercase";
+                playSfx('click');
+            }
+        }
+
+        function hitMine(i) {
+            if(!MINES.active) return;
+            const t = document.getElementById(`mine-${i}`);
+            if(t.classList.contains('revealed')) return;
+
+            t.classList.add('revealed');
+            if(MINES.grid[i] === 1) {
+                // BOOM
+                t.classList.add('boom');
+                t.innerHTML = '<i class="fa-solid fa-bomb text-white text-2xl pop-in"></i>';
+                endMines(false);
+            } else {
+                // GEM
+                t.classList.add('gem');
+                t.innerHTML = '<i class="fa-regular fa-gem text-[var(--neon-green)] text-2xl pop-in"></i>';
+                MINES.revealed++;
+                playSfx('click');
+                
+                const currWin = bet * getMinesMult();
+                const btn = document.getElementById('btn-mines-start');
+                btn.innerHTML = `RÚT TIỀN <span class="text-green-600">$${currWin.toFixed(2)}</span>`;
+                
+                if(MINES.revealed === 25 - MINES.mines) startMines(); // Auto win
+            }
+        }
+
+        function getMinesMult() {
+            let m = 1;
+            for(let i=0; i<MINES.revealed; i++) m *= (1 + (MINES.mines / (25 - MINES.mines - i)));
+            return m;
+        }
+
+        function endMines(win, amount) {
+            MINES.active = false;
+            // Show bombs
+            MINES.grid.forEach((v, i) => {
+                if(v===1) {
+                    const t = document.getElementById(`mine-${i}`);
+                    if(!t.classList.contains('revealed')) {
+                        t.classList.add('revealed', 'opacity-50'); t.innerHTML='<i class="fa-solid fa-bomb text-gray-500"></i>';
+                    }
+                }
+            });
+            
+            const btn = document.getElementById('btn-mines-start');
+            btn.innerText = "BẮT ĐẦU";
+            btn.className = "w-full py-3 bg-[var(--neon-green)] text-black font-cyber font-bold text-xl rounded shadow-lg hover:brightness-110 transition uppercase";
+
+            if(win) showModal("CHIẾN THẮNG", `Bạn nhận được $${amount.toFixed(2)}`, 'win');
+            else showModal("NỔ TUNG", "Chúc may mắn lần sau", 'lose');
+            updateUI();
+        }
+
+        // --- GAME 2: BLACKJACK (FIXED) ---
+        const BJ = { active: false, deck: [], pHand: [], dHand: [] };
+        const CARDS = ['2','3','4','5','6','7','8','9','10','J','Q','K','A'];
+        const SUITS = ['♠','♥','♦','♣'];
+
+        function newDeck() {
+            let d = [];
+            for(let s of SUITS) for(let c of CARDS) {
+                let w = parseInt(c);
+                if(c==='J'||c==='Q'||c==='K') w=10;
+                if(c==='A') w=11;
+                d.push({txt:c, suit:s, val:w});
+            }
+            return d.sort(() => Math.random()-0.5);
+        }
+
+        function renderCard(c, el, hidden) {
+            const div = document.createElement('div');
+            div.className = `card pop-in ${hidden?'hidden-card':(c.suit==='♥'||c.suit==='♦'?'red':'')}`;
+            if(!hidden) div.innerHTML = `<div class="text-xs">${c.txt}</div><div class="text-2xl self-center">${c.suit}</div><div class="text-xs self-end rotate-180">${c.txt}</div>`;
+            document.getElementById(el).appendChild(div);
+            playSfx('click');
+        }
+
+        function dealBJ() {
+            if(bet > balance) return alert("Không đủ tiền");
+            balance -= bet; profit -= bet; updateUI();
+            
+            BJ.active = true;
+            BJ.deck = newDeck();
+            BJ.pHand = [BJ.deck.pop(), BJ.deck.pop()];
+            BJ.dHand = [BJ.deck.pop(), BJ.deck.pop()];
+
+            // Reset UI
+            document.getElementById('bj-hand-p').innerHTML = '';
+            document.getElementById('bj-hand-d').innerHTML = '';
+            document.getElementById('bj-msg').innerText = '';
+            
+            document.getElementById('bj-score-p').classList.remove('hidden');
+            document.getElementById('bj-score-d').classList.add('hidden');
+
+            // Toggle Buttons (FIXED LOGIC)
+            document.getElementById('btn-bj-deal').classList.add('hidden'); // Ẩn nút chia
+            document.getElementById('bj-actions').classList.remove('hidden'); // Hiện nút rút/dừng
+
+            // Render
+            renderCard(BJ.pHand[0], 'bj-hand-p'); setTimeout(()=>renderCard(BJ.pHand[1], 'bj-hand-p'), 200);
+            setTimeout(()=>renderCard(BJ.dHand[0], 'bj-hand-d'), 400); 
+            setTimeout(()=>renderCard(null, 'bj-hand-d', true), 600); // Hidden dealer card
+
+            calcBJ();
+            if(getHand(BJ.pHand) === 21) setTimeout(standBJ, 800);
+        }
+
+        function hitBJ() {
+            if(!BJ.active) return;
+            const c = BJ.deck.pop(); BJ.pHand.push(c);
+            renderCard(c, 'bj-hand-p');
+            if(getHand(BJ.pHand) > 21) endBJ('bust');
+            else calcBJ();
+        }
+
+        function standBJ() {
+            if(!BJ.active) return;
+            // Reveal Dealer
+            const dh = document.getElementById('bj-hand-d'); dh.innerHTML = '';
+            renderCard(BJ.dHand[0], 'bj-hand-d'); renderCard(BJ.dHand[1], 'bj-hand-d');
+            document.getElementById('bj-score-d').classList.remove('hidden');
+
+            // Dealer Loop
+            let dScore = getHand(BJ.dHand);
+            const loop = setInterval(() => {
+                document.getElementById('bj-score-d').innerText = dScore;
+                if(dScore < 17) {
+                    const c = BJ.deck.pop(); BJ.dHand.push(c);
+                    renderCard(c, 'bj-hand-d');
+                    dScore = getHand(BJ.dHand);
+                } else {
+                    clearInterval(loop);
+                    decideBJ(dScore);
+                }
+            }, 600);
+        }
+
+        function getHand(h) {
+            let s = h.reduce((a,b)=>a+b.val,0);
+            let aces = h.filter(x=>x.txt==='A').length;
+            while(s>21 && aces>0) { s-=10; aces--; }
+            return s;
+        }
+        
+        function calcBJ() { document.getElementById('bj-score-p').innerText = getHand(BJ.pHand); }
+
+        function decideBJ(dScore) {
+            const pScore = getHand(BJ.pHand);
+            if(dScore > 21) endBJ('win');
+            else if(pScore > dScore) endBJ('win');
+            else if(pScore < dScore) endBJ('lose');
+            else endBJ('push');
+        }
+
+        function endBJ(res) {
+            BJ.active = false;
+            // Ẩn nút hành động, hiện lại nút chia sau 2s
+            document.getElementById('bj-actions').classList.add('hidden');
+            
+            const msg = document.getElementById('bj-msg');
+            if(res === 'win') {
+                const w = bet*2; balance+=w; profit+=bet; // bet return + profit
+                msg.innerHTML = "<span class='text-green-400'>BẠN THẮNG!</span>";
+                playSfx('win');
+            } else if(res === 'bust') {
+                msg.innerHTML = "<span class='text-red-500'>QUÁ 21!</span>";
+                playSfx('lose');
+            } else if(res === 'lose') {
+                msg.innerHTML = "<span class='text-red-500'>NHÀ CÁI THẮNG</span>";
+                playSfx('lose');
+            } else {
+                balance+=bet; profit+=0;
+                msg.innerHTML = "<span class='text-yellow-400'>HÒA TIỀN</span>";
+            }
+            updateUI();
+            setTimeout(() => {
+                document.getElementById('btn-bj-deal').classList.remove('hidden');
+            }, 1500);
+        }
+
+        // --- GAME 3: SLOTS 3x3 ---
+        const SLOTS = { active: false };
+        const S_ICONS = ['🍒','🍋','🍇','🔔','7️⃣','💎'];
+        
+        function initSlots() {
+            const g = document.getElementById('slots-grid'); g.innerHTML = '';
+            for(let i=0; i<9; i++) g.innerHTML += `<div id="reel-${i}" class="slot-reel"><span>❓</span></div>`;
+        }
+        initSlots();
+
+        function spinSlots() {
+            if(bet > balance) return alert("Không đủ tiền");
+            balance -= bet; profit -= bet; updateUI();
+            SLOTS.active = true;
+
+            const btn = document.getElementById('btn-slots-spin');
+            btn.disabled = true; btn.classList.add('opacity-50');
+            document.getElementById('slot-win-val').innerText = "$0.00";
+            
+            // Remove highlight
+            document.querySelectorAll('.payline').forEach(e => e.classList.remove('payline'));
+
+            // Spin logic
+            const results = [];
+            for(let i=0; i<9; i++) {
+                const r = document.getElementById(`reel-${i}`);
+                r.classList.add('spinning');
+                setTimeout(() => {
+                    r.classList.remove('spinning');
+                    const val = S_ICONS[Math.floor(Math.random() * (i===4?6:S_ICONS.length))]; // Bias center
+                    r.innerHTML = `<span>${val}</span>`;
+                    results[i] = val;
+                    playSfx('click');
+                    
+                    if(i===8) checkSlots(results);
+                }, 500 + (i*100));
+            }
+        }
+
+        function checkSlots(grid) {
+            // Lines: Rows, Cols, Diagonals
+            const lines = [
+                [0,1,2], [3,4,5], [6,7,8], // Rows
+                [0,3,6], [1,4,7], [2,5,8], // Cols
+                [0,4,8], [2,4,6]           // Diag
+            ];
+            
+            const PAYS = {'🍒':2, '🍋':3, '🍇':5, '🔔':10, '7️⃣':20, '💎':50};
+            let totalWin = 0;
+
+            lines.forEach(line => {
+                const a = grid[line[0]], b = grid[line[1]], c = grid[line[2]];
+                if(a===b && b===c) {
+                    totalWin += bet * PAYS[a];
+                    line.forEach(idx => document.getElementById(`reel-${idx}`).classList.add('payline'));
+                }
+            });
+
+            if(totalWin > 0) {
+                balance += totalWin; profit += totalWin;
+                document.getElementById('slot-win-val').innerText = `$${totalWin.toFixed(2)}`;
+                playSfx('win');
+            }
+
+            SLOTS.active = false;
+            const btn = document.getElementById('btn-slots-spin');
+            btn.disabled = false; btn.classList.remove('opacity-50');
+            updateUI();
+        }
+
+        // --- MODAL ---
+        function showModal(title, msg, type) {
+            const m = document.getElementById('overlay');
+            document.getElementById('overlay-title').innerText = title;
+            document.getElementById('overlay-title').className = `text-3xl font-cyber font-bold mb-2 ${type==='win'?'text-[var(--neon-green)]':'text-[var(--neon-pink)]'}`;
+            document.getElementById('overlay-msg').innerText = msg;
+            document.getElementById('overlay-icon').innerHTML = type==='win'?'🏆':'💀';
+            m.classList.remove('hidden'); m.classList.add('flex');
+        }
+        function closeOverlay() {
+            document.getElementById('overlay').classList.add('hidden');
+            document.getElementById('overlay').classList.remove('flex');
+        }
+
+    </script>
+</body>
+</html>
